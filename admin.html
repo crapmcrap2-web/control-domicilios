@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="es" data-tema="combinado">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0F172A">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Panel Admin — Control de Domicilios</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="estilos.css">
+</head>
+<body class="app-admin">
+
+<!-- BANNER DE ALARMA GLOBAL DE ALMUERZOS -->
+<div id="banner-alarma-global" class="banner-alarma-global oculto" role="alert">
+    <div class="banner-alarma-texto" id="texto-alarma-global">⏰ ¡Tiempo de almuerzo cumplido!</div>
+    <div class="banner-alarma-acciones">
+        <button type="button" id="btn-finalizar-desde-alarma" class="btn-alarma-accion" onclick="finalizarAlmuerzosVencidos()">✅ Finalizar almuerzo</button>
+        <button type="button" class="btn-alarma-silenciar" onclick="silenciarAlarmasActivas()">🔕 Silenciar</button>
+    </div>
+</div>
+
+<!-- PANTALLA DEDICADA DE LOGIN ADMIN -->
+<div id="pantalla-login-admin" class="login-admin-wrapper">
+    <div class="card login-admin-card">
+        <div class="login-admin-brand">
+            <video autoplay loop muted playsinline class="logo-video-mini" style="width:52px; height:52px;">
+                <source src="logo.mp4" type="video/mp4">
+            </video>
+            <div>
+                <h2 id="titulo-login-admin" style="border:none; padding:0; margin:0; font-size:19px;">Panel Administrador</h2>
+                <small style="color:var(--text-muted);">Acceso exclusivo de gestión</small>
+            </div>
+        </div>
+
+        <div class="input-group">
+            <label for="admin-email">Correo electrónico</label>
+            <input type="email" id="admin-email" placeholder="admin@tuempresa.com" autocomplete="username">
+        </div>
+        <div class="input-group">
+            <label for="admin-pass">Contraseña</label>
+            <input type="password" id="admin-pass" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter') iniciarSesionAdmin()">
+        </div>
+        <div id="admin-error" class="alerta-error-inline oculto">Correo o contraseña incorrectos.</div>
+
+        <button type="button" class="btn-guardar btn-secundario" onclick="iniciarSesionAdmin()">Ingresar al Panel</button>
+
+        <div style="text-align:center; margin-top:14px; display:flex; flex-direction:column; gap:8px;">
+            <a href="#" id="btn-recuperar-pass" onclick="recuperarContrasenaAdmin(event)" style="font-size:13px; color:var(--primario); text-decoration:none; font-weight:600;">Olvidé mi contraseña</a>
+            <a href="./index.html" style="font-size:13px; color:var(--text-muted); text-decoration:none; font-weight:600;">← Volver al Portal de Domicilios</a>
+        </div>
+    </div>
+</div>
+
+<!-- PANEL PRINCIPAL ADMIN (VISIBLE SOLO CON SESIÓN ACTIVA) -->
+<div id="app-admin" class="layout oculto">
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-top-row">
+                <div class="sidebar-brand">
+                    <video autoplay loop muted playsinline class="logo-video-mini">
+                        <source src="logo.mp4" type="video/mp4">
+                    </video>
+                    <div class="sidebar-brand-txt">
+                        <p id="titulo-app-sidebar">Control de Domicilios</p>
+                        <small id="admin-correo-activo">Admin</small>
+                    </div>
+                </div>
+                <div class="sidebar-icon-actions">
+                    <button type="button" id="btn-alerta-sidebar" class="btn-icono-header" onclick="activarYProbarAlertas()" title="Activar alertas de sonido">🔔</button>
+                    <button type="button" id="btn-tema-sidebar" class="btn-icono-header" onclick="ciclarTemaVisual()" title="Cambiar tema visual">✨</button>
+                </div>
+            </div>
+        </div>
+
+        <nav class="nav-botones">
+            <button type="button" id="btn-tab-admin-registro" class="btn-nav activo" onclick="cambiarVista('admin-registro')"><span>📝</span> Registro Admin</button>
+            <button type="button" id="btn-tab-empleado" class="btn-nav" onclick="cambiarVista('empleado')"><span>👥</span> Personal</button>
+            <button type="button" id="btn-tab-reportes" class="btn-nav" onclick="cambiarVista('reportes')"><span>📊</span> Reportes</button>
+            <button type="button" id="btn-tab-config" class="btn-nav" onclick="cambiarVista('config')"><span>⚙️</span> Configuración</button>
+            <button type="button" class="btn-nav btn-nav-salir" onclick="cerrarSesionAdmin()"><span>🔒</span> Salir</button>
+            <a href="./index.html" class="btn-nav">📦 Portal Domicilios</a>
+        </nav>
+    </aside>
+
+    <main class="contenido-principal">
+
+        <!-- TARJETAS DE ARRANQUE EN VIVO DEL DÍA -->
+        <section class="kpi-vivo-grid" aria-label="Resumen de hoy">
+            <div class="kpi-vivo-card">
+                <span class="kpi-vivo-label">Pedidos Hoy</span>
+                <strong id="kpi-hoy-total" class="kpi-vivo-num">0</strong>
+            </div>
+            <div class="kpi-vivo-card kpi-ruta">
+                <span class="kpi-vivo-label">En Ruta</span>
+                <strong id="kpi-hoy-ruta" class="kpi-vivo-num">0</strong>
+            </div>
+            <div class="kpi-vivo-card kpi-novedad">
+                <span class="kpi-vivo-label">Novedades</span>
+                <strong id="kpi-hoy-novedad" class="kpi-vivo-num">0</strong>
+            </div>
+            <div class="kpi-vivo-card kpi-almuerzo">
+                <span class="kpi-vivo-label">Almorzando</span>
+                <strong id="kpi-hoy-almuerzo" class="kpi-vivo-num">0</strong>
+            </div>
+        </section>
+
+        <!-- BARRA FLOTANTE DE ALMUERZOS ACTIVOS -->
+        <div id="barra-almuerzos-admin" class="barra-almuerzos-admin oculto">
+            <div class="barra-almuerzos-header">
+                <span>🍽️ <strong>Personal en almuerzo:</strong></span>
+                <button type="button" class="btn-sonido-chip" onclick="activarYProbarAlertas()">🔔 Probar sonido</button>
+            </div>
+            <div id="barra-almuerzos-lista" class="barra-almuerzos-lista"></div>
+        </div>
+
+        <!-- VISTA 1: REGISTRO DIRECTO POR ADMIN -->
+        <div id="vista-admin-registro">
+            <div class="card">
+                <h2>Ingresar Pedido a un Domiciliario</h2>
+                <p class="text-small">Selecciona al empleado y carga los pedidos que lleva sin cambiar de cédula.</p>
+
+                <div class="input-group">
+                    <label for="admin-reg-empleado">Domiciliario</label>
+                    <select id="admin-reg-empleado" onchange="alCambiarEmpleadoAdmin()">
+                        <option value="">Selecciona un empleado...</option>
+                    </select>
+                </div>
+
+                <div id="admin-reg-stats" class="stats-container oculto">
+                    <div class="stat-box">
+                        <span class="stat-number" id="admin-reg-hoy">0</span>
+                        <span class="stat-label">Hoy</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-number" id="admin-reg-mes">0</span>
+                        <span class="stat-label">Este Mes</span>
+                    </div>
+                    <div class="stat-box">
+                        <span class="stat-number" id="admin-reg-almuerzo-chip" style="font-size:15px;">Disponible</span>
+                        <span class="stat-label">Almuerzo</span>
+                    </div>
+                </div>
+
+                <form id="form-admin-domicilio" onsubmit="guardarDomicilioAdmin(event)">
+                    <div class="fila-prefijo-factura">
+                        <div class="input-group prefijo-col">
+                            <label for="admin-reg-prefijo">Prefijo / PDV</label>
+                            <select id="admin-reg-prefijo" onchange="alCambiarPrefijoAdmin()"></select>
+                        </div>
+                        <div class="input-group factura-col">
+                            <label for="admin-reg-factura">N° Factura o cliente</label>
+                            <input type="text" id="admin-reg-factura" placeholder="Ej. 1045" required autocomplete="off" oninput="programarPreviewAdmin()">
+                        </div>
+                    </div>
+                    <div id="preview-factura-admin" class="preview-factura oculto"></div>
+                    <div id="alerta-duplicado-admin" class="alerta-inline-duplicado oculto"></div>
+
+                    <div class="fila-inputs-movil">
+                        <div class="input-group">
+                            <label for="admin-reg-estado">Estado</label>
+                            <select id="admin-reg-estado" required onchange="toggleObservacionNovedad('admin-reg-estado', 'admin-bloque-obs-novedad')">
+                                <option value="Entregado">✅ Entregado</option>
+                                <option value="En ruta">🛵 En ruta</option>
+                                <option value="Novedad">⚠️ Novedad</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label for="admin-reg-motivo">Motivo (opcional)</label>
+                            <select id="admin-reg-motivo">
+                                <option value="">Normal</option>
+                                <option value="Peso / segundo viaje">⚖️ Peso / 2° viaje</option>
+                                <option value="Apoyo de ruta">🤝 Apoyo</option>
+                                <option value="Reenvío / novedad">🔁 Reenvío</option>
+                                <option value="Corrección / error">🛠️ Corrección</option>
+                                <option value="Otro">📝 Otro</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="admin-bloque-obs-novedad" class="input-group oculto">
+                        <label for="admin-reg-observacion">Observación de novedad (opcional)</label>
+                        <input type="text" id="admin-reg-observacion" placeholder="Ej. No contestó, dirección errada...">
+                    </div>
+
+                    <div class="fila-inputs-movil">
+                        <div class="input-group">
+                            <label for="admin-reg-valor">Valor cobro (opc.)</label>
+                            <input type="number" id="admin-reg-valor" placeholder="Ej. 35000" min="0" step="100" inputmode="numeric">
+                        </div>
+                        <div class="input-group">
+                            <label for="admin-reg-metodo">Método de pago</label>
+                            <select id="admin-reg-metodo">
+                                <option value="">No aplica</option>
+                                <option value="Efectivo">💵 Efectivo</option>
+                                <option value="Transferencia">📲 Transferencia</option>
+                                <option value="Datáfono / Plataforma">💳 Datáfono</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="fila-inputs-movil">
+                        <div class="input-group">
+                            <label for="admin-reg-fecha">Fecha</label>
+                            <input type="date" id="admin-reg-fecha" onchange="alCambiarFechaAdminReg()">
+                        </div>
+                        <div class="input-group">
+                            <label for="admin-reg-hora">Hora (opcional)</label>
+                            <input type="time" id="admin-reg-hora">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-guardar">➕ Cargar Pedido al Empleado</button>
+                </form>
+                <div id="mensaje-exito-admin-domicilio" class="mensaje-exito oculto"></div>
+            </div>
+
+            <div class="card">
+                <h2>Pedidos de la fecha (<span id="admin-reg-contador-tabla">0</span>)</h2>
+                <div class="tabla-excel-container">
+                    <table class="tabla-excel">
+                        <thead>
+                            <tr>
+                                <th>Factura</th>
+                                <th>Estado</th>
+                                <th>Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-reg-lista-dia">
+                            <tr><td colspan="3" style="text-align:center; color:var(--text-muted); padding:15px;">Selecciona un empleado para ver sus pedidos.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- VISTA 2: PERSONAL Y ALMUERZOS -->
+        <div id="vista-empleado" class="oculto">
+            <div class="card">
+                <h2>Registrar Nuevo Empleado</h2>
+                <form id="form-empleado" onsubmit="guardarEmpleado(event)">
+                    <div class="input-group">
+                        <label for="cedula-registro">Cédula</label>
+                        <input type="text" id="cedula-registro" inputmode="numeric" pattern="[0-9]*" placeholder="Ej. 1032555777" required>
+                    </div>
+                    <div class="fila-inputs">
+                        <div class="input-group">
+                            <label for="nombres">Nombres</label>
+                            <input type="text" id="nombres" placeholder="Juan" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="apellidos">Apellidos</label>
+                            <input type="text" id="apellidos" placeholder="Pérez" required>
+                        </div>
+                    </div>
+                    <div class="fila-inputs">
+                        <div class="input-group">
+                            <label for="punto-venta-base">Punto de Venta</label>
+                            <select id="punto-venta-base" required>
+                                <option value="">Seleccione PDV...</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label for="avatar-registro">Avatar</label>
+                            <select id="avatar-registro">
+                                <option value="👨‍✈️">👨‍✈️ Conductor</option>
+                                <option value="🏍️">🏍️ Motero Pro</option>
+                                <option value="😎">😎 Estilo Urbano</option>
+                                <option value="🧢">🧢 Gorra Express</option>
+                                <option value="⚡">⚡ Rayo Veloz</option>
+                                <option value="👤">👤 Silueta Clásica</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-guardar btn-secundario">➕ Registrar Empleado</button>
+                </form>
+                <div id="mensaje-exito-empleado" class="mensaje-exito oculto"></div>
+            </div>
+
+            <div class="card">
+                <div class="admin-header-row" style="margin-bottom:12px;">
+                    <h2 style="border:none; padding:0; margin:0;">Empleados y Almuerzos</h2>
+                    <button type="button" id="btn-sonido-admin" class="btn-sonido-chip" onclick="activarYProbarAlertas()">🔔 Probar Alerta</button>
+                </div>
+                <p id="resumen-almuerzos-texto" class="text-small">Activa el interruptor cuando un empleado salga a comer; el reloj corre en vivo en su celular y aquí.</p>
+                <div id="lista-empleados-contenedor"></div>
+            </div>
+        </div>
+
+        <!-- VISTA 3: REPORTES, FILTROS Y AUDITORÍA -->
+        <div id="vista-reportes" class="oculto">
+            <div class="card">
+                <h2>Reportes, Cuadre y Auditoría</h2>
+                <p class="text-small">Filtra por fechas, sede, estado o duplicados; descarga respaldo JSON o exporta a Excel con columnas de caja y auditoría.</p>
+
+                <div class="reportes-toolbar">
+                    <div class="input-group" style="margin:0; min-width:140px;">
+                        <label style="font-size:10px;" for="filtro-admin-inicio">Fecha Inicio</label>
+                        <input type="date" id="filtro-admin-inicio" onchange="generarReporteAdmin()">
+                    </div>
+                    <div class="input-group" style="margin:0; min-width:140px;">
+                        <label style="font-size:10px;" for="filtro-admin-fin">Fecha Fin</label>
+                        <input type="date" id="filtro-admin-fin" onchange="generarReporteAdmin()">
+                    </div>
+                    <div class="input-group" style="margin:0; min-width:130px;">
+                        <label style="font-size:10px;" for="filtro-admin-sede">Sede / PDV</label>
+                        <select id="filtro-admin-sede" onchange="generarReporteAdmin()">
+                            <option value="">Todas</option>
+                        </select>
+                    </div>
+                    <div class="input-group" style="margin:0; min-width:130px;">
+                        <label style="font-size:10px;" for="filtro-admin-estado">Estado</label>
+                        <select id="filtro-admin-estado" onchange="generarReporteAdmin()">
+                            <option value="">Todos</option>
+                            <option value="Entregado">✅ Entregado</option>
+                            <option value="En ruta">🛵 En ruta</option>
+                            <option value="Novedad">⚠️ Novedad</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="reportes-acciones-row">
+                    <label class="chip-checkbox">
+                        <input type="checkbox" id="filtro-solo-duplicados" onchange="generarReporteAdmin()">
+                        <span>⚠️ Solo duplicados</span>
+                    </label>
+                    <label class="chip-checkbox">
+                        <input type="checkbox" id="filtro-ver-anulados" onchange="generarReporteAdmin()">
+                        <span>🗑️ Papelera (anulados)</span>
+                    </label>
+                    <button type="button" onclick="exportarAExcel()" class="btn-exportar">📥 Exportar Excel</button>
+                    <button type="button" onclick="descargarRespaldoJSON()" class="btn-respaldo">💾 Respaldo JSON</button>
+                    <button type="button" onclick="solicitarPurgarPedidos()" class="btn-peligro">🗑️ Borrar Historial</button>
+                </div>
+
+                <div id="resumen-auditoria-reportes" class="kpi-auditoria-grid"></div>
+                <div id="resumen-caja-reportes" class="caja-resumen-bar oculto"></div>
+                <div id="contenedor-reporte-admin" class="mt-20"></div>
+            </div>
+
+            <div class="card">
+                <h2>📊 Productividad Diaria</h2>
+                <p class="text-small">Pedidos despachados por cada empleado por día (sin contar anulados):</p>
+                <div id="lista-productividad-diaria" style="display:flex; flex-direction:column; gap:10px;"></div>
+            </div>
+        </div>
+
+        <!-- VISTA 4: CONFIGURACIÓN DINÁMICA -->
+        <div id="vista-config" class="oculto">
+            <div class="card">
+                <h2>⚙️ Ajustes Generales</h2>
+                <p class="text-small">Los cambios se reflejan al instante en todos los celulares y en este panel.</p>
+
+                <form id="form-config-global" onsubmit="guardarConfiguracionGlobal(event)">
+                    <div class="fila-inputs">
+                        <div class="input-group">
+                            <label for="cfg-nombre-app">Nombre visible de la app</label>
+                            <input type="text" id="cfg-nombre-app" placeholder="Control de Domicilios" required>
+                        </div>
+                        <div class="input-group">
+                            <label for="cfg-minutos-almuerzo">Tiempo de almuerzo (min)</label>
+                            <input type="number" id="cfg-minutos-almuerzo" min="5" max="180" value="60" required>
+                        </div>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="cfg-sedes">Puntos de Venta / Sedes (separados por coma)</label>
+                        <input type="text" id="cfg-sedes" placeholder="Minorista, Santagema, Caldas, Envigado, Vegas" required>
+                    </div>
+
+                    <div class="input-group">
+                        <label for="cfg-aviso">Aviso general para domiciliarios (opcional)</label>
+                        <input type="text" id="cfg-aviso" placeholder="Ej. Registrar todas las facturas antes de las 7:00 PM">
+                    </div>
+
+                    <div class="input-group">
+                        <label for="cfg-permitir-retro">Permitir fecha y hora manual al domiciliario</label>
+                        <select id="cfg-permitir-retro">
+                            <option value="si">✅ Sí, mostrar campos opcionales</option>
+                            <option value="no">🔒 No, usar siempre fecha y hora automática</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn-guardar btn-secundario">💾 Guardar Ajustes Generales</button>
+                </form>
+                <div id="mensaje-exito-config" class="mensaje-exito oculto"></div>
+            </div>
+
+            <div class="card">
+                <h2>🏷️ Prefijos de Factura</h2>
+                <p class="text-small">Agrega, edita o elimina los prefijos de cada punto de venta. Cada celular conserva el que escoja hasta que lo cambie.</p>
+
+                <div id="lista-prefijos-config" class="lista-prefijos-config"></div>
+
+                <div class="nuevo-prefijo-box">
+                    <div class="fila-inputs">
+                        <div class="input-group" style="margin-bottom:8px;">
+                            <label for="nuevo-prefijo-codigo">Nuevo código (sin espacios)</label>
+                            <input type="text" id="nuevo-prefijo-codigo" placeholder="Ej. ENV-000">
+                        </div>
+                        <div class="input-group" style="margin-bottom:8px;">
+                            <label for="nuevo-prefijo-etiqueta">PDV / Etiqueta (opcional)</label>
+                            <input type="text" id="nuevo-prefijo-etiqueta" placeholder="Ej. Envigado">
+                        </div>
+                    </div>
+                    <button type="button" class="btn-guardar" onclick="agregarPrefijoConfig()">➕ Agregar Prefijo</button>
+                </div>
+                <div id="mensaje-exito-prefijos" class="mensaje-exito oculto"></div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-auth-compat.js"></script>
+
+<!-- ExcelJS (solo se descarga en admin.html) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
+
+<script src="firebase-config.js"></script>
+<script src="admin.js"></script>
+
+<script>
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+            console.error('Error registrando Service Worker:', err);
+        });
+    });
+}
+</script>
+
+</body>
+</html>
