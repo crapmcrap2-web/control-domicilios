@@ -1,6 +1,6 @@
 const CONFIG_DEFAULT = {
     nombreApp: 'Control de Domicilios',
-    sedes: ['Minorista', 'Santagema', 'Caldas', 'Envigado', 'Vegas'],
+    sedes: ['Minorista', 'Santa Gema', 'Caldas', 'Envigado', 'Vegas'],
     avisoGlobal: '',
     permitirRetro: 'si',
     minutosAlmuerzo: 60,
