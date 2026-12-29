@@ -1,10 +1,10 @@
 const CONFIG_DEFAULT = {
     nombreApp: 'Control de Domicilios',
-    sedes: ['Minorista', 'Santagema', 'Caldas', 'Envigado', 'Vegas'],
+    sedes: ['Minorista', 'Santa Gema', 'Caldas', 'Envigado', 'Vegas'],
     avisoGlobal: '',
     permitirRetro: 'si',
     minutosAlmuerzo: 60,
-    prefijos: [{ codigo: 'FLD-000', etiqueta: 'Principal' }]
+    prefijos: [{ codigo: 'FLD-000', etiqueta: 'Envigado' }]
 };
 
 const KEY_PREFIJO_EMPLEADO = 'prefijoEmpleadoSeleccionado';
@@ -173,8 +173,15 @@ function quitarDeColaOffline(id) {
 
 function obtenerPedidosConRespaldo() {
     const idsEnDB = new Set(domiciliosDB.map(d => d.id));
+    const firmasEnDB = new Set(
+        domiciliosDB.map(d => `${d.cedula || ''}|${d.factura || ''}|${d.creadoMs || ''}`)
+    );
     const extras = leerColaOffline()
-        .filter(item => !idsEnDB.has(item.id))
+        .filter(item => {
+            if (idsEnDB.has(item.id)) return false;
+            const firma = `${item.datos?.cedula || ''}|${item.datos?.factura || ''}|${item.datos?.creadoMs || ''}`;
+            return !item.datos?.creadoMs || !firmasEnDB.has(firma);
+        })
         .map(item => ({ id: item.id, ...item.datos, _pendiente: true, _soloLocal: true }));
     return [...extras, ...domiciliosDB]
         .filter(d => !d.anulado)
@@ -202,24 +209,27 @@ async function sincronizarColaOffline() {
     if (cola.length === 0) return;
 
     sincronizandoCola = true;
-    for (const item of cola) {
-        const yaConfirmado = domiciliosDB.some(d => d.id === item.id && !d._pendiente);
-        if (yaConfirmado) {
-            quitarDeColaOffline(item.id);
-            continue;
+    try {
+        for (const item of cola) {
+            const yaConfirmado = domiciliosDB.some(d => d.id === item.id && !d._pendiente);
+            if (yaConfirmado) {
+                quitarDeColaOffline(item.id);
+                continue;
+            }
+            try {
+                await db.collection('domicilios').doc(item.id).set({
+                    ...item.datos,
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                quitarDeColaOffline(item.id);
+            } catch (err) {
+                console.warn('Reintento fallido para', item.id, err.code);
+            }
         }
-        try {
-            await db.collection('domicilios').doc(item.id).set({
-                ...item.datos,
-                timestamp: firebase.firestore.FieldValue.serverTimestamp()
-            });
-            quitarDeColaOffline(item.id);
-        } catch (err) {
-            console.warn('Reintento fallido para', item.id, err.code);
-        }
+    } finally {
+        sincronizandoCola = false;
+        pintarBannerSincronizacion();
     }
-    sincronizandoCola = false;
-    pintarBannerSincronizacion();
 }
 
 // --- ARRANQUE ---
@@ -545,6 +555,10 @@ function guardarDomicilio(event) {
     }
     const valorCobro = valorCobroNum;
     const metodoPago = document.getElementById('metodo-pago')?.value || '';
+    if (valorCobro !== null && valorCobro > 0 && !metodoPago) {
+        alert('Selecciona el método de pago para el valor cobrado.');
+        return;
+    }
 
     const fechaRetro = configGlobal.permitirRetro === 'si' ? document.getElementById('input-fecha-retro').value : '';
     const horaRetro = configGlobal.permitirRetro === 'si' ? document.getElementById('input-hora-retro').value : '';

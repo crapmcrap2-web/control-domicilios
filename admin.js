@@ -1,10 +1,10 @@
 const CONFIG_DEFAULT = {
     nombreApp: 'Control de Domicilios',
-    sedes: ['Minorista', 'Santagema', 'Caldas', 'Envigado', 'Vegas'],
+    sedes: ['Minorista', 'Santa Gema', 'Caldas', 'Envigado', 'Vegas'],
     avisoGlobal: '',
     permitirRetro: 'si',
     minutosAlmuerzo: 60,
-    prefijos: [{ codigo: 'FLD-000', etiqueta: 'Principal' }]
+    prefijos: [{ codigo: 'FLD-000', etiqueta: 'Envigado' }]
 };
 
 const KEY_PREFIJO_ADMIN = 'prefijoAdminSeleccionado';
@@ -156,6 +156,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (input) input.value = hoy;
     });
 
+    if (!auth) {
+        const errorEl = document.getElementById('admin-error');
+        if (errorEl) {
+            errorEl.textContent = 'Autenticación no disponible en este entorno.';
+            errorEl.classList.remove('oculto');
+        }
+        return;
+    }
+
     auth.onAuthStateChanged((user) => {
         const pantallaLogin = document.getElementById('pantalla-login-admin');
         const appAdmin = document.getElementById('app-admin');
@@ -271,6 +280,7 @@ function detenerSuscripcionesFirestore() {
 }
 
 function iniciarSesionAdmin() {
+    if (!auth) return alert('Autenticación no disponible.');
     const email = document.getElementById('admin-email').value.trim();
     const pass = document.getElementById('admin-pass').value.trim();
     const errorEl = document.getElementById('admin-error');
@@ -287,11 +297,13 @@ function iniciarSesionAdmin() {
 }
 
 function cerrarSesionAdmin() {
+    if (!auth) return;
     auth.signOut();
 }
 
 function recuperarContrasenaAdmin(event) {
     event.preventDefault();
+    if (!auth) return alert('Autenticación no disponible.');
     const email = document.getElementById('admin-email').value.trim();
     if (!email) {
         return alert('Escribe primero tu correo en el campo de arriba para enviarte el enlace.');
@@ -672,26 +684,34 @@ function actualizarVistaAdminRegistro() {
 
 function guardarDomicilioAdmin(event) {
     event.preventDefault();
-    const cedula = document.getElementById('admin-reg-empleado').value;
+    const cedula = document.getElementById('admin-reg-empleado')?.value || '';
     const empleado = empleadosDB.find(e => String(e.cedula) === cedula);
     if (!empleado) return alert('Primero selecciona un domiciliario.');
 
     const facturaInput = document.getElementById('admin-reg-factura');
-    const prefijo = document.getElementById('admin-reg-prefijo').value;
+    if (!facturaInput) return;
+    const prefijo = document.getElementById('admin-reg-prefijo')?.value || '';
     const factura = construirFacturaCompleta(facturaInput.value, prefijo);
     if (!factura) return;
 
-    const estadoPedido = document.getElementById('admin-reg-estado').value;
-    const motivo = document.getElementById('admin-reg-motivo').value;
+    const estadoPedido = document.getElementById('admin-reg-estado')?.value || 'Entregado';
+    const motivo = document.getElementById('admin-reg-motivo')?.value || '';
     const observacion = estadoPedido === 'Novedad' ? (document.getElementById('admin-reg-observacion')?.value.trim() || '') : '';
     const valorRaw = document.getElementById('admin-reg-valor')?.value;
-    const valorCobro = valorRaw !== '' && !Number.isNaN(Number(valorRaw)) ? Number(valorRaw) : null;
+    const valorNum = valorRaw === '' || valorRaw == null ? null : Number(valorRaw);
+    if (valorNum !== null && (!Number.isFinite(valorNum) || valorNum < 0)) {
+        return alert('Ingresa un valor de cobro válido.');
+    }
+    const valorCobro = valorNum;
     const metodoPago = document.getElementById('admin-reg-metodo')?.value || '';
+    if (valorCobro !== null && valorCobro > 0 && !metodoPago) {
+        return alert('Selecciona el método de pago para el valor cobrado.');
+    }
 
-    const fechaFinalStr = document.getElementById('admin-reg-fecha').value || obtenerFechaLocal();
-    const horaFinalStr = document.getElementById('admin-reg-hora').value || obtenerHoraLocal();
+    const fechaFinalStr = document.getElementById('admin-reg-fecha')?.value || obtenerFechaLocal();
+    const horaFinalStr = document.getElementById('admin-reg-hora')?.value || obtenerHoraLocal();
     const coincidencias = buscarCoincidenciasDia(factura, fechaFinalStr);
-    const correoAdmin = auth.currentUser ? auth.currentUser.email : 'Admin';
+    const correoAdmin = auth && auth.currentUser ? auth.currentUser.email : 'Admin';
     const docId = db.collection('domicilios').doc().id;
 
     db.collection('domicilios').doc(docId).set({
@@ -714,13 +734,18 @@ function guardarDomicilioAdmin(event) {
         creadoMs: Date.now(),
         timestamp: firebase.firestore.FieldValue.serverTimestamp()
     }).then(() => {
+        const setVal = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.value = val;
+        };
+
         facturaInput.value = '';
-        document.getElementById('admin-reg-estado').value = 'Entregado';
-        document.getElementById('admin-reg-motivo').value = '';
-        document.getElementById('admin-reg-observacion').value = '';
-        document.getElementById('admin-bloque-obs-novedad').classList.add('oculto');
-        document.getElementById('admin-reg-valor').value = '';
-        document.getElementById('admin-reg-metodo').value = '';
+        setVal('admin-reg-estado', 'Entregado');
+        setVal('admin-reg-motivo', '');
+        setVal('admin-reg-observacion', '');
+        document.getElementById('admin-bloque-obs-novedad')?.classList.add('oculto');
+        setVal('admin-reg-valor', '');
+        setVal('admin-reg-metodo', '');
         actualizarPreviewYDuplicado();
         facturaInput.focus();
 
@@ -949,7 +974,6 @@ function evaluarAlmuerzosEnVivo() {
     const barraAdmin = document.getElementById('barra-almuerzos-admin');
     const listaBarra = document.getElementById('barra-almuerzos-lista');
 
-    // Optimizado para iPhone/Safari: solo rehace innerHTML si cambia quién está almorzando
     if (enAlmuerzo.length > 0) {
         barraAdmin.classList.remove('oculto');
         const firmaActual = enAlmuerzo.map(e => `${e.cedula}_${e.almuerzoInicioMs}`).join('|');
@@ -1161,7 +1185,6 @@ function generarReporteAdmin() {
         <div class="kpi-mini warn"><strong>${auditoria.compartidasOtro}</strong><span>Compartidas</span></div>
     `;
 
-    // Resumen de Cuadre de Caja
     let totalEfectivo = 0, totalTransf = 0, totalDatafono = 0;
     filtrados.forEach(p => {
         const val = Number(p.valorCobro) || 0;
@@ -1463,6 +1486,7 @@ async function exportarAExcel() {
 
 // --- BORRADO MASIVO CON RESPALDO AUTOMÁTICO ---
 function solicitarPurgarPedidos() {
+    if (!auth) return alert('Autenticación no disponible.');
     const clave = prompt('⚠️ ALERTA:\nSe descargará primero un respaldo JSON y luego se eliminarán todos los pedidos de forma permanente.\n\nEscribe tu contraseña de administrador para confirmar:');
     if (!clave) return;
 

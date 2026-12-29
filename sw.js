@@ -1,4 +1,4 @@
-const CACHE_NAME = 'domicilios-v3';
+const CACHE_NAME = 'domicilios-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -7,7 +7,9 @@ const ASSETS = [
   './firebase-config.js',
   './empleado.js',
   './admin.js',
-  './manifest.json'
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.jpg'
 ];
 
 self.addEventListener('install', (event) => {
